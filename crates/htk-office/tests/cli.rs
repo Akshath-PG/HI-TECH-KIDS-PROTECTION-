@@ -341,3 +341,14 @@ fn audit_finds_edited_and_missing_entries() {
     fs::write(dir.join("b.htklog"), "rubbish\n").unwrap();
     o.fails(&audit, "unreadable");
 }
+
+#[test]
+fn only_one_command_runs_at_a_time() {
+    let o = Office::new();
+    let add = ["school", "add", "--id", "X", "--name", "x"];
+    let lock = fs::OpenOptions::new().write(true).open(o.path("home/office.lock")).unwrap();
+    lock.lock().unwrap();
+    o.fails(&add, "another htk-office command is running");
+    drop(lock);
+    o.ok(&add);
+}

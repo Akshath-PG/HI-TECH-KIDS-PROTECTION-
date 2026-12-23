@@ -7,7 +7,7 @@ use ed25519_dalek::SigningKey;
 use htk::{crypto, Key};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
@@ -118,11 +118,16 @@ pub struct Office {
 }
 
 fn lock(home: &Path) -> Result<File> {
-    let f = OpenOptions::new().create(true).append(true).open(home.join("office.lock"))?;
-    if f.try_lock().is_err() {
-        bail!("another htk-office command is running");
+    let path = home.join("office.lock");
+    // Windows refuses to lock a file that is open for appending only.
+    let f = OpenOptions::new().create(true).truncate(false).write(true).open(&path)?;
+    match f.try_lock() {
+        Ok(()) => Ok(f),
+        Err(TryLockError::WouldBlock) => bail!("another htk-office command is running"),
+        Err(TryLockError::Error(e)) => {
+            Err(e).with_context(|| format!("cannot lock {}", path.display()))
+        }
     }
-    Ok(f)
 }
 
 impl Office {
