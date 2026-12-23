@@ -67,6 +67,8 @@ pub enum Redeemed {
     UsbUnlocked {
         minutes: u16,
     },
+    /// The caller must replace the teacher PIN.
+    PinReset,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -137,7 +139,8 @@ impl Vault {
     }
 
     /// Record the time and report the state. Call at start-up, every 10 minutes
-    /// and at shutdown. A clock lock stays until an unlock code is entered.
+    /// and at shutdown. A clock lock ends when the date is right again, or with an
+    /// unlock code if the clock had once been set too far ahead.
     pub fn tick(&mut self, now: i64) -> Status {
         let s = &mut self.state;
         // Nothing to protect, and no way to unlock, before activation.
@@ -145,13 +148,16 @@ impl Vault {
             s.last_seen = now;
             return Status::Unlicensed;
         }
-        if now < s.last_seen.saturating_sub(CLOCK_TOLERANCE) {
-            s.clock_locked = true;
-        }
+        s.clock_locked = now < s.last_seen.saturating_sub(CLOCK_TOLERANCE);
         if !s.clock_locked {
             s.last_seen = s.last_seen.max(now);
         }
         self.status()
+    }
+
+    /// Add time that has certainly passed, whatever the clock says.
+    pub fn advance(&mut self, seconds: i64) {
+        self.state.last_seen = self.state.last_seen.saturating_add(seconds.max(0));
     }
 
     fn entry(&self) -> Option<&PcEntry> {
@@ -164,7 +170,7 @@ impl Vault {
         let Some(lic) = &s.licence else {
             return Status::Unlicensed;
         };
-        if self.entry().is_none_or(|p| p.fp.matching(&self.fp) < 3) {
+        if self.entry().is_none_or(|p| !p.fp.covers(&self.fp)) {
             return Status::WrongPc;
         }
         if s.clock_locked {
@@ -248,6 +254,13 @@ impl Vault {
         self.state.code_key = Some(b.code_key);
     }
 
+    /// What kind of code this is, without using it up.
+    pub fn code_kind(&self, text: &str) -> Result<CodeKind> {
+        let id = &self.licence().ok_or(HtkError::Licence)?.licence_id;
+        let key = self.state.code_key.as_ref().ok_or(HtkError::Licence)?;
+        Ok(Code::decode(text, id, &self.state.pc_id, key)?.kind)
+    }
+
     /// Redeem a typed code. Each code works once per PC.
     pub fn redeem_code(&mut self, text: &str, now: i64) -> Result<Redeemed> {
         self.tick(now);
@@ -276,6 +289,7 @@ impl Vault {
                 self.state.last_seen = now;
                 Redeemed::ClockUnlocked
             }
+            CodeKind::PinReset => Redeemed::PinReset,
             CodeKind::Usb => Redeemed::UsbUnlocked { minutes: code.usb_minutes() },
         };
         self.state.used_codes.insert(used);
@@ -320,7 +334,7 @@ impl Vault {
             orig_name: name.into(),
             mime: mime.into(),
             school_id: lic.school_id.clone(),
-            watermark_text: format!("HiTech Kids \u{2022} {}", lic.school_name),
+            watermark_text: lic.watermark(),
             pc_id: self.state.pc_id.clone(),
             author: String::new(),
         };

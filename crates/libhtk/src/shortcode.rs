@@ -23,6 +23,8 @@ pub enum CodeKind {
     Unlock = 1,
     /// Allows USB storage on one PC for a while. Day: when the code was issued.
     Usb = 2,
+    /// Lets one PC's teacher PIN be replaced. Day: when the code was issued.
+    PinReset = 3,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,7 +138,7 @@ impl Code {
                 0 => CodeKind::Renew,
                 1 => CodeKind::Unlock,
                 2 => CodeKind::Usb,
-                _ => return Err(HtkError::CodeInvalid),
+                _ => CodeKind::PinReset, // two bits
             },
             day: epoch() + (fields >> 16 & 0xffff) as i64,
             nonce: fields as u16,

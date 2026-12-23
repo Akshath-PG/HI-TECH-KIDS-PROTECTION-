@@ -10,6 +10,8 @@ use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 
 pub const EXTENSION: &str = "htklog";
+/// The event that closes every export.
+pub const EXPORTED: &str = "exported";
 
 /// Derived from the per-PC secret; the public half travels in the activation request.
 pub fn log_key(secret: &Key) -> SigningKey {

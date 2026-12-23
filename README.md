@@ -8,13 +8,19 @@ PCs until the licence ends. Everything works offline.
 | M0 Repo and CI | Done |
 | M1 libhtk core | Done, see below |
 | M2 Office Tool | Done, except the test pack from the real Class 6 templates |
-| M3 Guard, M4–M9 | Not started |
+| M3 Guard | Built; the checks on a real lab PC are still open |
+| M4–M9 | Not started |
 
 ## What is here
 
 - `crates/libhtk`: `.htk` files, licences, renewals, typed codes, PC fingerprint, clock lock.
   C header in `include/htk.h`.
 - `crates/htk-office`: the office command-line tool, see `docs/office-guide.md`.
+- `crates/htk-guard`: the Windows service. `src/guard.rs` holds the rules and runs anywhere;
+  `src/win` connects them to Windows.
+- `crates/htk-client`: the pipe protocol and client for the protected programs.
+- `crates/htk-tray`: tray icon and renewal screen.
+- `test-kit`: scripts to try Guard on a PC, see `docs/guard-test-checklist.md`.
 - `bindings/python`, `bindings/node`: wrappers around libhtk.
 - `fuzz`: fuzz targets for the header, licence and renewal parsers.
 - `ci`: scripts used by GitHub Actions; they also run locally.
@@ -30,6 +36,13 @@ cargo test --release -p libhtk --test format -- --ignored   # 2 GiB streaming te
 ci/test-bindings.sh
 ci/check-no-network.sh
 cargo +nightly fuzz run header                              # or licence, renewal
+```
+
+On a Windows machine that can be thrown away, as administrator:
+
+```sh
+cargo build -p htk-guard --bins --examples
+cargo test -p htk-guard --test windows -- --ignored         # installs the service and a student account
 ```
 
 After changing `src/ffi.rs`, regenerate the header:

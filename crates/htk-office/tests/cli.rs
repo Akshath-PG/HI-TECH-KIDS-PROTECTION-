@@ -3,7 +3,7 @@
 use htk::eventlog::{log_key, Entry};
 use htk::fingerprint::Fingerprint;
 use htk::licence::{parse_public_key, verify, Request};
-use htk::manifest::{hash_reader, PackManifest};
+use htk::manifest::{hash_reader, Manifest, PackManifest};
 use htk::vault::Redeemed;
 use htk::{HtkError, Key, Status, Vault};
 use std::fs;
@@ -278,6 +278,8 @@ fn renewals_addons_and_codes() {
     let usb = ["usb-unlock", "--school", SCHOOL, "--pc", "PC-02", "--minutes"];
     let c = code(&o.ok(&[&usb[..], &["30"]].concat()));
     assert_eq!(vb.redeem_code(&c, now()), Ok(Redeemed::UsbUnlocked { minutes: 30 }));
+    let c = code(&o.ok(&["pin-reset", "--school", SCHOOL, "--pc", "PC-02"]));
+    assert_eq!(vb.redeem_code(&c, now()), Ok(Redeemed::PinReset));
     o.fails(&[&usb[..], &["31"]].concat(), "multiple of 5");
     o.fails(&[&unlock[..], &["PC-77"]].concat(), "not registered");
 }
@@ -315,7 +317,7 @@ fn audit_finds_edited_and_missing_entries() {
     o.issue("r", &[&p]);
     let k = log_key(&p.secret);
     let mut log: Vec<Entry> = vec![];
-    for (i, e) in ["start", "clock_lock", "code_used", "stop"].iter().enumerate() {
+    for (i, e) in ["start", "clock_lock", "code_used", "exported"].iter().enumerate() {
         log.push(Entry::next(log.last(), &k, (SCHOOL, &p.id), now() + i as i64, e, "\x1b[2J"));
     }
     let dir = o.path("logs");
@@ -330,6 +332,9 @@ fn audit_finds_edited_and_missing_entries() {
     assert!(s.contains("clock_lock") && s.contains("All entries are genuine"), "{s}");
     assert!(!s.contains('\x1b'));
 
+    write("a.htklog", &log[2..3]);
+    o.fails(&audit, "the end is missing");
+    write("a.htklog", &log[2..]);
     write("b.htklog", &log[..1]);
     o.fails(&audit, "missing between 1 and 3");
     write("b.htklog", &log[1..2]);
@@ -351,4 +356,17 @@ fn only_one_command_runs_at_a_time() {
     o.fails(&add, "another htk-office command is running");
     drop(lock);
     o.ok(&add);
+}
+
+#[test]
+fn program_list_is_signed() {
+    let o = Office::new();
+    let (exe, out) = (o.path("w.exe"), o.path("programs.htkm"));
+    fs::write(&exe, "program").unwrap();
+    let arg = format!("wordcraft={}", exe.display());
+    o.ok(&["programs", "--program", &arg, "--out", out.to_str().unwrap()]);
+    let m: Manifest = verify(&fs::read(&out).unwrap(), &o.master).unwrap();
+    assert!(m.check("wordcraft", &mut &b"program"[..]).is_ok());
+    let arg = arg.replacen("wordcraft", "excel", 1);
+    o.fails(&["programs", "--program", &arg, "--out", "x"], "unknown program");
 }
