@@ -52,3 +52,23 @@ public. They go to HiTech Kids directly.
     from the firmware table instead of WMI (no COM).
 19. The Python binding uses `ctypes`, so it does not depend on Thonny's Python version.
 20. No networking crates are allowed. `ci/check-no-network.sh` has no exceptions.
+
+## Office Tool
+
+21. The register is a SQLite database held in memory and encrypted as a whole file with
+    XChaCha20-Poly1305. SQLCipher would add OpenSSL.
+22. The passphrase protects `master.key`, which holds the signing key and the register's key.
+    Argon2id uses 128 MiB and 3 passes.
+23. A renewal adds to the time left, or counts from today if the licence has ended. The end is
+    rounded up to midnight UTC so the renewal file and the typed code give the same date.
+24. One typed renewal code serves the whole school. It cannot carry keys, so a new school key or
+    new packs need the renewal file.
+25. School years run April to March unless `--year` says otherwise.
+26. Two requests with the same PC secret are refused, because one PC was copied from the other.
+    Matching hardware values alone give a warning.
+27. Added options: `pack create --update` and `--out`, `licence issue --until`, `--year`,
+    `--grace-days`, `--programs`, `--print`, `--usb`, `--max-pcs`, `licence addpc --replace`, and
+    `inspect --verify`.
+28. Event logs are JSON lines in `.htklog` files. Each entry is signed with a key derived from
+    the PC secret and holds the hash of the entry before it. The activation request carries the
+    public half of that key. Guard (M3) writes this format.

@@ -6,6 +6,7 @@
 pub mod crypto;
 pub mod date;
 pub mod error;
+pub mod eventlog;
 pub mod ffi;
 pub mod fingerprint;
 pub mod format;

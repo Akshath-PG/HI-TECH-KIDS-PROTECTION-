@@ -7,12 +7,14 @@ PCs until the licence ends. Everything works offline.
 |---|---|
 | M0 Repo and CI | Done |
 | M1 libhtk core | Done, see below |
-| M2 Office Tool, M3 Guard, M4–M9 | Not started |
+| M2 Office Tool | Done, except the test pack from the real Class 6 templates |
+| M3 Guard, M4–M9 | Not started |
 
 ## What is here
 
 - `crates/libhtk`: `.htk` files, licences, renewals, typed codes, PC fingerprint, clock lock.
   C header in `include/htk.h`.
+- `crates/htk-office`: the office command-line tool, see `docs/office-guide.md`.
 - `bindings/python`, `bindings/node`: wrappers around libhtk.
 - `fuzz`: fuzz targets for the header, licence and renewal parsers.
 - `ci`: scripts used by GitHub Actions; they also run locally.
