@@ -1,0 +1,36 @@
+[package]
+name = "htk-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+ed25519-dalek = "2"
+libfuzzer-sys = "0.4"
+libhtk = { path = "../crates/libhtk" }
+
+[[bin]]
+name = "header"
+path = "fuzz_targets/header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "licence"
+path = "fuzz_targets/licence.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "renewal"
+path = "fuzz_targets/renewal.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

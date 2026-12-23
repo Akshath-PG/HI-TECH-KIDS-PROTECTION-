@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt && rustup default stable
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: ci/test-bindings.sh
+      - name: 2 GiB streaming test
+        run: cargo test --release --locked -p libhtk --test format -- --ignored
+
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal -c rustfmt && rustup default stable
+      - run: cargo fmt --all --check
+      - run: ci/check-no-network.sh
+      - run: cargo install cbindgen --version 0.29.4 --locked
+      - name: C header is up to date
+        run: cbindgen --config crates/libhtk/cbindgen.toml --output crates/libhtk/include/htk.h --verify crates/libhtk/src/ffi.rs
