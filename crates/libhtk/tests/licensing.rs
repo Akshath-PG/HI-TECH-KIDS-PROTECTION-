@@ -5,7 +5,7 @@ use htk::date::{self, DAY};
 use htk::fingerprint::Fingerprint;
 use htk::format::{self, pack_key_id, school_key_id, Header, Kind, Meta};
 use htk::licence::*;
-use htk::manifest::{hash_program, Manifest};
+use htk::manifest::{hash_reader, Manifest};
 use htk::shortcode::{Code, CodeKind};
 use htk::vault::Redeemed;
 use htk::{HtkError, Key, Status, Vault};
@@ -331,7 +331,7 @@ fn usb_code() {
 
 #[test]
 fn replaced_program_is_refused() {
-    let hash = hash_program(&mut &b"exe"[..]).unwrap();
+    let hash = hash_reader(&mut &b"exe"[..]).unwrap();
     let m =
         Manifest { v: 1, issued_at: T0, programs: BTreeMap::from([("wordcraft".into(), hash)]) };
     let o = Office::new();

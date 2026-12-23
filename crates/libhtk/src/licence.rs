@@ -67,6 +67,9 @@ pub struct Request {
     pub fp: Fingerprint,
     #[serde(with = "serde_bytes")]
     pub public_key: [u8; 32],
+    /// Checks this PC's event log.
+    #[serde(with = "serde_bytes")]
+    pub log_key: [u8; 32],
     pub installer_version: String,
 }
 
@@ -78,6 +81,7 @@ impl Request {
             pc_id: pc_id.into(),
             fp,
             public_key: PublicKey::from(&StaticSecret::from(*secret.expose())).to_bytes(),
+            log_key: crate::eventlog::log_key(secret).verifying_key().to_bytes(),
             installer_version: env!("CARGO_PKG_VERSION").into(),
         }
     }

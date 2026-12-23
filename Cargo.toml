@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/libhtk", "bindings/node"]
+members = ["crates/libhtk", "crates/htk-office", "bindings/node"]
 exclude = ["fuzz"]
 
 [workspace.package]
