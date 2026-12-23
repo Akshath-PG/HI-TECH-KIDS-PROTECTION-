@@ -10,7 +10,9 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use htk::crypto::hash_parts;
 use htk::date;
 use htk::format::{decrypt_stream, Header, Kind};
-use htk::licence::{Licence, PrintPolicy, UsbPolicy, DEFAULT_GRACE_DAYS, DEFAULT_MONTHS};
+use htk::licence::{sign, Licence, PrintPolicy, UsbPolicy, DEFAULT_GRACE_DAYS, DEFAULT_MONTHS};
+use htk::manifest::{hash_reader, Manifest};
+use htk::shortcode::CodeKind;
 use licences::{academic_year, read_requests, IssueOptions};
 use std::fs::{self, File};
 use std::io::{BufReader, Seek};
@@ -63,6 +65,22 @@ enum Cmd {
         /// 5 to 160, in steps of 5
         #[arg(long, default_value_t = 30)]
         minutes: u16,
+    },
+    /// Print a code that lets one PC's teacher PIN be replaced
+    PinReset {
+        #[arg(long)]
+        school: String,
+        #[arg(long)]
+        pc: String,
+    },
+    /// Sign the list of protected programs that Guard will trust
+    Programs {
+        /// A program id and its .exe, such as wordcraft=C:\build\wordcraft.exe; repeatable
+        #[arg(long = "program", required = true, value_name = "ID=EXE")]
+        programs: Vec<String>,
+        /// Where to write programs.htkm
+        #[arg(long)]
+        out: PathBuf,
     },
     /// Show where a .htk file came from
     Inspect {
@@ -316,17 +334,40 @@ fn run(cli: Cli) -> Result<ExitCode> {
         }
         Cmd::Unlock { school, pc, reason: Reason::Clock } => {
             let o = Office::open(&home)?;
-            let code = o.pc_code(&school, &pc, None, t)?;
+            let code = o.pc_code(&school, &pc, CodeKind::Unlock, 0, t)?;
             o.note(t, &format!("{school} {pc}: clock unlock code"))?;
             o.save()?;
             println!("Correct the date on {pc} first, then type this within 7 days:\n  {code}");
         }
         Cmd::UsbUnlock { school, pc, minutes } => {
             let o = Office::open(&home)?;
-            let code = o.pc_code(&school, &pc, Some(minutes), t)?;
+            let code = o.pc_code(&school, &pc, CodeKind::Usb, minutes, t)?;
             o.note(t, &format!("{school} {pc}: USB code, {minutes} minutes"))?;
             o.save()?;
             println!("Allows pen drives on {pc} for {minutes} minutes, within 7 days:\n  {code}");
+        }
+        Cmd::PinReset { school, pc } => {
+            let o = Office::open(&home)?;
+            let code = o.pc_code(&school, &pc, CodeKind::PinReset, 0, t)?;
+            o.note(t, &format!("{school} {pc}: PIN reset code"))?;
+            o.save()?;
+            println!("Lets {pc} choose a new teacher PIN, within 7 days:\n  {code}");
+        }
+        Cmd::Programs { programs, out } => {
+            let mut m = Manifest { v: 1, issued_at: t, programs: Default::default() };
+            for p in &programs {
+                let (id, exe) = p.split_once('=').context("use --program <id>=<exe>")?;
+                ensure!(
+                    PROGRAMS.split(',').any(|x| x == id),
+                    "unknown program {id}; use one of {PROGRAMS}"
+                );
+                let f = File::open(exe).with_context(|| format!("cannot open {exe}"))?;
+                let hash = hash_reader(&mut BufReader::new(f))?;
+                ensure!(m.programs.insert(id.into(), hash).is_none(), "{id} is listed twice");
+            }
+            let o = Office::open(&home)?;
+            write_atomic(&out, &sign(&m, &o.signing))?;
+            println!("Signed {} programs: {}", m.programs.len(), out.display());
         }
         Cmd::Inspect { file, verify } => inspect(&home, &file, verify)?,
         Cmd::Audit { folder } => {

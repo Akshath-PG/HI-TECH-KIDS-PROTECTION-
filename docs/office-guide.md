@@ -41,12 +41,27 @@ Copy the resulting `licence.htkl` to every PC.
 | Replace a PC, same name | the same, with `--replace` |
 | Renew | `renew --school … --months 11` |
 | Renew for a new school year | `renew --school … --new-school-key` (send the file, not only the code) |
-| Clear a clock lock | `unlock --school … --pc PC-07 --reason clock` |
+| Clear a clock lock, if the right date alone does not | `unlock --school … --pc PC-07 --reason clock` |
+| Forgotten teacher PIN | `pin-reset --school … --pc PC-07` |
 | Allow pen drives | `usb-unlock --school … --pc PC-07 --minutes 30` |
 | Trace a leaked file | `inspect <file> --verify` |
 | Check a school's logs | `audit <folder>` |
 
+Ask the school for logs made with `htk-guard export-log`. `audit` says so if the end of a log is
+missing.
+
+If `licence issue` warns that a PC reports no motherboard serial, that PC needs a new licence after
+any hardware change.
+
 Without `--verify`, `inspect` shows what the file claims, which someone could have edited.
 Use `--verify` before relying on it as evidence.
+
+## With each program release
+
+```
+htk-office programs --program wordcraft=C:\release\wordcraft.exe --program thonny=… --out programs.htkm
+```
+
+Guard opens files only for the programs in this list, so make it from the final, signed files.
 
 `HTK_OFFICE_PASSPHRASE` is for automated tests. Do not set it on the office PC.

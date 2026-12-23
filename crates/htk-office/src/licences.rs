@@ -51,6 +51,12 @@ fn check_requests(school: &str, known: &[Request], new: &[Request]) -> Result<()
             r.school_id
         );
         ensure!(!r.pc_id.trim().is_empty(), "a request has no PC name");
+        if !r.fp.has_board_serial() {
+            eprintln!(
+                "warning: {} reports no motherboard serial, so its other hardware must not change",
+                r.pc_id
+            );
+        }
         for o in known.iter().chain(&new[..i]) {
             ensure!(r.pc_id != o.pc_id, "two requests are for {}", r.pc_id);
             ensure!(
@@ -60,7 +66,7 @@ fn check_requests(school: &str, known: &[Request], new: &[Request]) -> Result<()
                 o.pc_id,
                 r.pc_id
             );
-            if r.fp.matching(&o.fp) >= 3 {
+            if o.fp.covers(&r.fp) {
                 eprintln!(
                     "warning: {} and {} look like copies of one disk; check them before sending \
                      this licence",
@@ -323,21 +329,22 @@ impl Office {
         bail!("no unused codes are left for this licence; issue a new licence")
     }
 
-    /// An unlock code, or a USB code when `usb_minutes` is given.
+    /// A code for one PC. `usb_minutes` applies to USB codes only.
     pub fn pc_code(
         &self,
         school: &str,
         pc: &str,
-        usb_minutes: Option<u16>,
+        kind: CodeKind,
+        usb_minutes: u16,
         now: i64,
     ) -> Result<String> {
         let cur = self.current(school)?;
         let known = self.pcs(&cur.doc.licence_id)?;
         ensure!(known.iter().any(|r| r.pc_id == pc), "{pc} is not registered for {school}");
         let day = now / DAY;
-        self.new_code(&cur, pc, now, |nonce| match usb_minutes {
-            Some(m) => Code::usb(day, m, nonce),
-            None => Ok(Code { kind: CodeKind::Unlock, day, nonce }),
+        self.new_code(&cur, pc, now, |nonce| match kind {
+            CodeKind::Usb => Code::usb(day, usb_minutes, nonce),
+            _ => Ok(Code { kind, day, nonce }),
         })
     }
 

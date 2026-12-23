@@ -13,3 +13,4 @@ __pycache__/
 *.htkm
 *.htklog
 /HTK Office/
+/kit/

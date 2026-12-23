@@ -157,11 +157,11 @@ fn copied_or_edited_licence_fails() {
 }
 
 #[test]
-fn one_hardware_change_is_tolerated_two_are_not() {
+fn motherboard_and_two_other_values_must_match() {
     let (o, pc) = (Office::new(), Pc::new(1));
     let file = sign(&o.licence(&[&pc]), &o.sk);
     for (hw, ok) in [
-        (["NEW", "VOL1", "GUID1", "CPU"], true),
+        (["NEW", "VOL1", "GUID1", "CPU"], false),
         (["MB1", "NEW", "GUID1", "CPU"], true),
         (["MB1", "VOL1", "NEW", "CPU"], true),
         (["MB1", "VOL1", "GUID1", "NEW"], true),
@@ -241,17 +241,21 @@ fn renewal_file_adds_new_year_key_and_keeps_old_one() {
 }
 
 #[test]
-fn turning_the_clock_back_locks_until_unlocked() {
+fn turning_the_clock_back_locks_until_the_date_is_right() {
     let (o, pc, mut v) = activated();
     let now = T0 + 100 * DAY;
     v.tick(now);
     assert!(v.tick(now - 3600).check().is_ok(), "one hour is accepted");
     assert_eq!(v.tick(now - 3 * 3600), Status::ClockLocked);
-    // The lock survives a restart and correcting the clock.
+    // The lock survives a restart and ends when the date is right.
     let mut v =
         Vault::load(o.sk.verifying_key(), pc.secret.clone(), pc.fp.clone(), &v.to_bytes()).unwrap();
-    assert_eq!(open_code(&mut v, &o.template(), now), "HTK_E_CLOCK");
-    // A code is refused while the date is still wrong, and is not used up.
+    assert_eq!(open_code(&mut v, &o.template(), now - DAY), "HTK_E_CLOCK");
+    assert!(v.decrypt("wordcraft", &o.template(), now).is_ok());
+    // After a clock was set years ahead, the right date needs an unlock code. It is
+    // refused while the date is still wrong, and is not used up.
+    v.tick(now + 3000 * DAY);
+    assert_eq!(v.tick(now), Status::ClockLocked);
     let code = o.code(CodeKind::Unlock, now / DAY, 3);
     assert_eq!(v.redeem_code(&code, now - 50 * DAY), Err(HtkError::ClockWrong));
     assert_eq!(v.redeem_code(&code, now), Ok(Redeemed::ClockUnlocked));
@@ -284,9 +288,12 @@ fn state_cannot_be_edited_or_moved() {
 fn typed_codes() {
     let k = Key::random();
     let first = date::parse("2026-01-01").unwrap() / DAY;
-    for (kind, day) in
-        [(CodeKind::Renew, first), (CodeKind::Unlock, first + 65_535), (CodeKind::Usb, first)]
-    {
+    for (kind, day) in [
+        (CodeKind::Renew, first),
+        (CodeKind::Unlock, first + 65_535),
+        (CodeKind::PinReset, first),
+        (CodeKind::Usb, first),
+    ] {
         let c = Code { kind, day, nonce: u16::MAX };
         let s = c.encode("L", "PC", &k).unwrap();
         assert_eq!((s.len(), &s[..4]), (33, "HTK-"));

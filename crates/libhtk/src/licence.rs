@@ -120,7 +120,7 @@ pub struct PcEntry {
 struct Sealed {
     #[serde(with = "serde_bytes")]
     ephemeral: [u8; 32],
-    /// The body key, wrapped once per 3-of-4 fingerprint combination.
+    /// The body key, wrapped once per accepted set of three fingerprint values.
     wraps: Vec<serde_bytes::ByteBuf>,
     #[serde(with = "serde_bytes")]
     body: Vec<u8>,
@@ -146,7 +146,9 @@ impl PcEntry {
         let dh = Key::from_bytes(shared.to_bytes());
         let ctx = seal_context(licence_id, &req.pc_id);
         let body_key = Key::random();
-        let wraps = (0..PARTS)
+        let wraps = req
+            .fp
+            .may_skip()
             .map(|skip| {
                 let k = wrap_key(&dh, &eph_pub, &req.public_key, &req.fp, skip);
                 serde_bytes::ByteBuf::from(crypto::seal(&k, body_key.expose(), &ctx))
@@ -171,13 +173,10 @@ impl PcEntry {
         let shared = me.diffie_hellman(&PublicKey::from(sealed.ephemeral));
         let dh = Key::from_bytes(shared.to_bytes());
         let ctx = seal_context(licence_id, &self.pc_id);
-        let body_key = sealed
-            .wraps
-            .iter()
-            .take(PARTS)
-            .enumerate()
-            .find_map(|(skip, w)| {
-                open_key(&wrap_key(&dh, &sealed.ephemeral, &my_pub, fp, skip), w, &ctx).ok()
+        let body_key = (0..PARTS)
+            .find_map(|skip| {
+                let k = wrap_key(&dh, &sealed.ephemeral, &my_pub, fp, skip);
+                sealed.wraps.iter().take(PARTS).find_map(|w| open_key(&k, w, &ctx).ok())
             })
             .ok_or(HtkError::WrongPc)?;
         crypto::from_cbor(&crypto::open(&body_key, &sealed.body, &ctx)?)
@@ -217,6 +216,12 @@ pub struct Licence {
     pub usb_policy: UsbPolicy,
     pub pcs: Vec<PcEntry>,
     pub max_pcs: u32,
+}
+
+impl Licence {
+    pub fn watermark(&self) -> String {
+        format!("HiTech Kids \u{2022} {}", self.school_name)
+    }
 }
 
 impl Document for Licence {

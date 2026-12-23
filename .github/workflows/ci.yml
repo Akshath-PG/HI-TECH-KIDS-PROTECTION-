@@ -25,8 +25,27 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: ci/test-bindings.sh
+      - name: Guard on this PC, with a student account
+        if: runner.os == 'Windows'
+        run: |
+          cargo build --locked -p htk-guard --bins --examples
+          cargo test --locked -p htk-guard --test windows -- --ignored --nocapture
       - name: 2 GiB streaming test
         run: cargo test --release --locked -p libhtk --test format -- --ignored
+
+  test-kit:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal; rustup default stable
+      - run: cargo build --locked -p htk-office -p htk-guard -p htk-tray --bins --examples
+      - name: Run the kit's scripts
+        run: ci/try-test-kit.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guard-test-kit
+          path: kit
+          retention-days: 14
 
   checks:
     runs-on: ubuntu-latest

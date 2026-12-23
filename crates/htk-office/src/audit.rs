@@ -4,7 +4,7 @@ use crate::store::Office;
 use anyhow::{ensure, Context, Result};
 use ed25519_dalek::VerifyingKey;
 use htk::date;
-use htk::eventlog::{Entry, EXTENSION};
+use htk::eventlog::{Entry, EXPORTED, EXTENSION};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -87,6 +87,10 @@ pub fn run(office: &Office, dir: &Path) -> Result<usize> {
                 _ => {}
             }
             prev = Some(e);
+        }
+        // Guard ends every export with this entry, so a shortened log shows.
+        if prev.is_some_and(|e| e.event != EXPORTED) {
+            problem("the end is missing, or the files were not exported with htk-guard".into());
         }
     }
     Ok(problems)
