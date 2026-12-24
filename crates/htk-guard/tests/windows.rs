@@ -203,6 +203,10 @@ fn permissions(pc: &Pc, work: &Path, templates: &Path, private: &Path) {
     let root = expected(&pc.root);
     assert!(root.starts_with("O:SYD:P"), "{root}");
     assert_eq!(root.matches("(A;").count(), 3, "{root}");
+    assert!(fs::read_dir(private).is_err(), "not even administrators");
+    // From here on this test may look at permissions that shut it out. The student
+    // below has a sign-in of their own and does not get this right.
+    acl::enable_repair_rights().unwrap();
     let p = expected(private);
     assert!(p.contains("D:P(A;OICI;FA;;;SY)") && p.matches("(A;").count() == 1, "{p}");
 
@@ -212,7 +216,6 @@ fn permissions(pc: &Pc, work: &Path, templates: &Path, private: &Path) {
     let denied = |r: std::io::Result<()>| {
         assert_eq!(r.unwrap_err().kind(), ErrorKind::PermissionDenied);
     };
-    assert!(fs::read_dir(private).is_err(), "not even administrators");
     as_student(&pc.password, || {
         denied(fs::read_dir(private).map(drop));
         denied(fs::write(private.join("x"), ""));
