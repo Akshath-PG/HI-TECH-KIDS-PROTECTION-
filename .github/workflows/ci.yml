@@ -25,13 +25,20 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: ci/test-bindings.sh
-      - name: Guard on this PC, with a student account
-        if: runner.os == 'Windows'
-        run: |
-          cargo build --locked -p htk-guard --bins --examples
-          cargo test --locked -p htk-guard --test windows -- --ignored --nocapture
       - name: 2 GiB streaming test
         run: cargo test --release --locked -p libhtk --test format -- --ignored
+
+  # In PowerShell: Git Bash gives administrators rights that bypass permissions.
+  guard-on-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal; rustup default stable
+      - run: cargo build --locked -p htk-guard --bins --examples
+      - name: Guard on this PC, with a student account
+        run: |
+          whoami /priv
+          cargo test --locked -p htk-guard --test windows -- --ignored --nocapture
 
   test-kit:
     runs-on: windows-latest
