@@ -252,14 +252,17 @@ fn permissions(pc: &Pc, work: &Path, templates: &Path, private: &Path) {
     let outside = PathBuf::from(r"C:\HTK Test\outside");
     fs::create_dir(&outside).unwrap();
     fs::write(outside.join("file"), "").unwrap();
-    let outside_before = [acl::describe(&outside), acl::describe(&outside.join("file"))];
     let link = work.join("link");
     ok("cmd", &["/c", "mklink", "/J", link.to_str().unwrap(), outside.to_str().unwrap()]);
+    pc.restart(); // the template now belongs to Windows, like the installed ones
     let before = [expected(&pc.root), expected(templates), expected(&template)];
     let name = |p: &Path| p.to_str().unwrap().to_string();
-    ok("takeown", &["/f", &name(&pc.root), "/r", "/d", "y"]);
-    ok("icacls", &[&name(&pc.root), "/grant", "Everyone:(OI)(CI)F", "/t", "/l", "/c"]);
+    // Their own result does not matter; the student's write below shows that they worked.
+    run("takeown", &["/f", &name(&pc.root), "/r", "/d", "y"]);
+    run("icacls", &[&name(&pc.root), "/grant", "Everyone:(OI)(CI)F", "/t", "/l", "/c"]);
     as_student(&pc.password, || fs::write(&template, "changed").unwrap());
+    // Taken only now, because those tools may follow the link.
+    let outside_before = [acl::describe(&outside), acl::describe(&outside.join("file"))];
     pc.restart();
     assert_eq!([expected(&pc.root), expected(templates), expected(&template)], before);
     as_student(&pc.password, || {

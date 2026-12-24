@@ -38,7 +38,7 @@ ci/check-no-network.sh
 cargo +nightly fuzz run header                              # or licence, renewal
 ```
 
-On a Windows machine that can be thrown away, as administrator:
+On a Windows machine that can be thrown away, in PowerShell as administrator (not Git Bash):
 
 ```sh
 cargo build -p htk-guard --bins --examples
