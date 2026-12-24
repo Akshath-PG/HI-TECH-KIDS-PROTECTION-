@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["crates/libhtk", "crates/htk-client", "crates/htk-guard", "crates/htk-office", "crates/htk-tray", "bindings/node"]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license-file = "LICENSE.md"
+publish = false
+
+[profile.dev]
+opt-level = 1
+
+# The ciphers are unusably slow unoptimised.
+[profile.dev.package."*"]
+opt-level = 3

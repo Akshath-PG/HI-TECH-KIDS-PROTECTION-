@@ -1,0 +1,16 @@
+/target
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+__pycache__/
+*.node
+# Never commit keys, licences or the office register.
+*.htkdb
+*.htkl
+*.htkn
+*.htkr
+*.key
+*.htkm
+*.htklog
+/HTK Office/
+/kit/
